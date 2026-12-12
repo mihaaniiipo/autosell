@@ -28,13 +28,13 @@ async function ensureTradeChannel(guild, user, seller) {
   return guild.channels.create({
     name: `trade-${safeName}`,
     type: ChannelType.GuildText,
-    parent: process.env.TRADE_CATEGORY_ID,
+    parent: process.env.TRADE_CATEGORY_ID || undefined,
     topic: `seller:${user.id}`,
     permissionOverwrites: [
       { id: guild.roles.everyone.id, deny: [PermissionsBitField.Flags.ViewChannel] },
       { id: user.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory] },
       { id: client.user.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.EmbedLinks, PermissionsBitField.Flags.ReadMessageHistory] },
-      { id: process.env.ADMIN_ROLE_ID, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory] }
+      ...(process.env.ADMIN_ROLE_ID ? [{ id: process.env.ADMIN_ROLE_ID, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory] }] : [])
     ]
   });
 }
@@ -144,8 +144,12 @@ client.on('interactionCreate', async interaction => {
       .setDescription(`Minecraft username: **${username}**\nEdition: **${edition}**\n\nThis room will contain your trade records.`)]});
     return interaction.reply({content:`Profile saved. Your private trade room is ${channel}.`,ephemeral:true});
   } catch (err) {
-    console.error(err);
-    return interaction.reply({content:'Could not save profile. Ask an admin to check bot permissions.',ephemeral:true}).catch(()=>{});
+    console.error('Profile save failed:', err.code, err.message);
+    const hint = err.code === 50013 ? 'The bot lacks Manage Channels / Manage Roles (also check the trade category permissions).'
+      : err.code === 10003 || err.code === 50035 ? 'TRADE_CATEGORY_ID or ADMIN_ROLE_ID is invalid.'
+      : err.code === 10004 ? 'GUILD_ID is invalid or the bot is not in that server.'
+      : 'Ask an admin to check the bot logs.';
+    return interaction.reply({content:`Could not save profile. ${hint}`,ephemeral:true}).catch(()=>{});
   }
 });
 
